@@ -1,0 +1,77 @@
+---
+title: "F# Engine Demo"
+format:
+  html:
+    toc: true
+---
+
+This document runs F# cells with the **fsharp** engine (Quarto extension
+`_extensions/fsharp`, backed by the Verso F# Interactive kernel). State is
+shared across all cells in the document.
+
+```{fsharp}
+let squares n = [ 1 .. n ] |> List.map (fun x -> x * x)
+squares 10
+```
+
+Records and lists get Verso's HTML table formatters automatically:
+
+```{fsharp}
+type Person = { Name: string; Age: int; City: string }
+
+let people =
+  [ { Name = "Marie"; Age = 26; City = "Paris" }
+    { Name = "Leonhard"; Age = 41; City = "Basel" }
+    { Name = "Ada"; Age = 36; City = "London" } ]
+
+people |> List.filter (fun p -> p.Age > 30)
+```
+
+State persists across cells:
+
+```{fsharp}
+let byCity = people |> List.groupBy (fun p -> p.City)
+byCity |> List.map (fun (city, ps) -> city, List.length ps)
+```
+
+NuGet references work inside cells:
+
+```{fsharp}
+#r "nuget: FSharp.Data, 6.4.0"
+open FSharp.Data
+JsonDocument.Parse("""{"temps": [1, 2, 3]}""").RootElement.GetRawText()
+```
+
+Interactive output is possible too — emit any HTML with a client-side
+script (this one uses Chart.js from a CDN). The `html` helper sends raw
+HTML to the notebook display channel:
+
+```{fsharp}
+let html (s: string) =
+  Verso.Abstractions.DisplayExtensions.Display(s, "text/html")
+```
+
+```{fsharp, echo=false}
+let chartData = squares 8
+let jsData = chartData |> List.map string |> String.concat ", "
+let labels = [ 1 .. 8 ] |> List.map (fun n -> "\"n²=" + string (n * n) + "\"") |> String.concat ", "
+html $"""
+<div style="max-width:480px">
+  <canvas id="demoChart"></canvas>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script>
+    new Chart(document.getElementById('demoChart'), {{
+      type: 'bar',
+      data: {{ labels: [{labels}],
+               datasets: [{{ label: 'squares', data: [{jsData}] }}] }}
+    }});
+  </script>
+</div>
+"""
+```
+
+An error is reported in the cell output instead of killing the render:
+
+```{fsharp}
+1 / 0
+```
